@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import api from "../services/api";
 
 function Login() {
@@ -58,6 +58,10 @@ function Login() {
           </form>
 
           {mensaje && <div className="message">{mensaje}</div>}
+
+          <p style={{ marginTop: "16px", textAlign: "center" }}>
+            ¿No tienes cuenta? <Link to="/register">Crear cuenta</Link>
+          </p>
         </div>
       </div>
     </div>

@@ -10,14 +10,22 @@ function Cars() {
     anio: "",
     placa: "",
     color: "",
+    foto: "",
+    preview: "",
   });
+
   const [editId, setEditId] = useState(null);
   const [mensaje, setMensaje] = useState("");
+
+  const [busqueda, setBusqueda] = useState("");
+  const [filtroMarca, setFiltroMarca] = useState("");
+  const [filtroAnio, setFiltroAnio] = useState("");
+
   const navigate = useNavigate();
 
-  const cargarAutos = async () => {
+  const cargarAutos = async (params = {}) => {
     try {
-      const response = await api.get("/cars");
+      const response = await api.get("/cars", { params });
       setCars(response.data);
     } catch (error) {
       setMensaje(error.response?.data?.message || "Error al cargar autos");
@@ -32,10 +40,27 @@ function Cars() {
   }, []);
 
   const handleChange = (e) => {
-    setForm({
-      ...form,
+    setForm((prev) => ({
+      ...prev,
       [e.target.name]: e.target.value,
-    });
+    }));
+  };
+
+  const handleFotoSimulada = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onloadend = () => {
+      setForm((prev) => ({
+        ...prev,
+        foto: reader.result,
+        preview: reader.result,
+      }));
+    };
+
+    reader.readAsDataURL(file);
   };
 
   const limpiarFormulario = () => {
@@ -45,29 +70,50 @@ function Cars() {
       anio: "",
       placa: "",
       color: "",
+      foto: "",
+      preview: "",
     });
     setEditId(null);
+  };
+
+  const aplicarFiltros = async () => {
+    await cargarAutos({
+      search: busqueda || undefined,
+      marca: filtroMarca || undefined,
+      anio: filtroAnio || undefined,
+    });
+  };
+
+  const limpiarFiltros = async () => {
+    setBusqueda("");
+    setFiltroMarca("");
+    setFiltroAnio("");
+    await cargarAutos();
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     const payload = {
-      ...form,
+      marca: form.marca,
+      modelo: form.modelo,
       anio: Number(form.anio),
+      placa: form.placa,
+      color: form.color,
+      foto: form.foto,
     };
 
     try {
       if (editId) {
         await api.put(`/cars/${editId}`, payload);
-        setMensaje("Vehiculo actualizado correctamente");
+        setMensaje("Auto actualizado correctamente");
       } else {
         await api.post("/cars", payload);
-        setMensaje("Vehiculo agregado correctamente");
+        setMensaje("Auto agregado correctamente");
       }
 
       limpiarFormulario();
-      await cargarAutos();
+      await aplicarFiltros();
     } catch (error) {
       setMensaje(error.response?.data?.message || "Error al guardar auto");
     }
@@ -80,6 +126,8 @@ function Cars() {
       anio: car.anio,
       placa: car.placa,
       color: car.color,
+      foto: car.foto || "",
+      preview: car.foto || "",
     });
     setEditId(car.id);
     setMensaje("Editando vehículo seleccionado");
@@ -88,10 +136,10 @@ function Cars() {
   const handleDelete = async (id) => {
     try {
       await api.delete(`/cars/${id}`);
-      setMensaje("Vehiculo eliminado correctamente");
-      await cargarAutos();
+      setMensaje("Auto eliminado correctamente");
+      await aplicarFiltros();
     } catch (error) {
-      setMensaje(error.response?.data?.message || "Error al eliminar Vehiculo ");
+      setMensaje(error.response?.data?.message || "Error al eliminar auto");
     }
   };
 
@@ -112,10 +160,18 @@ function Cars() {
             </div>
 
             <div className="actions">
-              <button className="btn-secondary" onClick={limpiarFormulario}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={limpiarFormulario}
+              >
                 Limpiar formulario
               </button>
-              <button className="btn-danger" onClick={handleLogout}>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={handleLogout}
+              >
                 Cerrar sesión
               </button>
             </div>
@@ -177,6 +233,27 @@ function Cars() {
               />
             </div>
 
+            <div className="input-group">
+              <label>Foto</label>
+              <input type="file" accept="image/*" onChange={handleFotoSimulada} />
+
+              {form.preview && (
+                <div style={{ marginTop: "10px" }}>
+                  <img
+                    src={form.preview}
+                    alt="Vista previa"
+                    style={{
+                      width: "120px",
+                      height: "80px",
+                      objectFit: "cover",
+                      borderRadius: "6px",
+                      border: "1px solid #ddd",
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+
             <div className="input-group" style={{ alignSelf: "end" }}>
               <button type="submit" className="btn-primary">
                 {editId ? "Actualizar auto" : "Guardar auto"}
@@ -185,6 +262,61 @@ function Cars() {
           </form>
 
           {mensaje && <div className="message">{mensaje}</div>}
+
+          <h2 className="section-title">Búsqueda y filtros</h2>
+
+          <div className="form-grid" style={{ marginBottom: "20px" }}>
+            <div className="input-group">
+              <label>Buscar por placa o modelo</label>
+              <input
+                type="text"
+                placeholder="Ej: ABC123 o Corolla"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+              />
+            </div>
+
+            <div className="input-group">
+              <label>Filtrar por marca</label>
+              <input
+                type="text"
+                placeholder="Ej: Mazda"
+                value={filtroMarca}
+                onChange={(e) => setFiltroMarca(e.target.value)}
+              />
+            </div>
+
+            <div className="input-group">
+              <label>Filtrar por año</label>
+              <input
+                type="number"
+                placeholder="Ej: 2022"
+                value={filtroAnio}
+                onChange={(e) => setFiltroAnio(e.target.value)}
+              />
+            </div>
+
+            <div
+              className="input-group"
+              style={{ alignSelf: "end", display: "flex", gap: "10px" }}
+            >
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={aplicarFiltros}
+              >
+                Buscar
+              </button>
+
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={limpiarFiltros}
+              >
+                Limpiar filtros
+              </button>
+            </div>
+          </div>
 
           <h2 className="section-title">Listado de vehículos</h2>
 
@@ -197,6 +329,7 @@ function Cars() {
                   <th>Año</th>
                   <th>Placa</th>
                   <th>Color</th>
+                  <th>Foto</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
@@ -209,6 +342,23 @@ function Cars() {
                       <td>{car.anio}</td>
                       <td>{car.placa}</td>
                       <td>{car.color}</td>
+                      <td>
+                        {car.foto ? (
+                          <img
+                            src={car.foto}
+                            alt="Auto"
+                            style={{
+                              width: "80px",
+                              height: "60px",
+                              objectFit: "cover",
+                              borderRadius: "5px",
+                              border: "1px solid #ddd",
+                            }}
+                          />
+                        ) : (
+                          "Sin imagen"
+                        )}
+                      </td>
                       <td>
                         <div className="row-actions">
                           <button
@@ -231,8 +381,8 @@ function Cars() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="6" className="empty">
-                      No hay autos registrados
+                    <td colSpan="7" className="empty">
+                      No hay resultados
                     </td>
                   </tr>
                 )}
